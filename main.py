@@ -7,8 +7,9 @@ a short Brent/Pollard-rho run with batched gcd (cheap when a factor is
 small), Pollard p-1 stage 1+2 (B1=2000, B2=100000; the stage-1 power is
 a single built-in pow() in C and stage 2 walks prime gaps), and finally
 rho resumed from where it stopped.  Sigma is computed from the prime
-factorization; results are cached per value, and large batches of hard
-composites are spread over the available cores.
+factorization; results are cached per value.  The whole computation is
+purely serial and deterministic: no multiprocessing and no randomness,
+so repeated runs on the same input always produce identical output.
 """
 
 import os
@@ -258,10 +259,6 @@ def _parse(data):
         return rest[:count]
     # Tolerate a bare list of values (local testing convenience).
     return rest if rest else nums
-
-
-def _sigma_worker(v):
-    return v, sigma(v)
 
 
 def solve(values):
