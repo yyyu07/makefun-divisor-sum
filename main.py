@@ -10,6 +10,7 @@ rho resumed from where it stopped.  Sigma is computed from the prime
 factorization; results are cached per value.  The whole computation is
 purely serial and deterministic: no multiprocessing and no randomness,
 so repeated runs on the same input always produce identical output.
+This repository ships source text only (no compiled bytecode).
 """
 
 import os
@@ -268,9 +269,10 @@ def solve(values):
     cache = {}
     out = []
     for v in values:
-        if v not in cache:
-            cache[v] = sigma(v)
-        out.append(cache[v])
+        r = cache.get(v)
+        if r is None:
+            r = cache[v] = sigma(v)
+        out.append(r)
     return out
 
 
