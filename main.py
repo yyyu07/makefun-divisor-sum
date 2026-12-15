@@ -90,7 +90,7 @@ def _pollard_brent(n, r_limit=None, state=None):
             mm = m
             while mm >= 2:
                 y = (y * y + c) % n
-                q *= x - y
+                q = q * (x - y) % n
                 y = (y * y + c) % n
                 q = q * (x - y) % n
                 mm -= 2
@@ -265,49 +265,16 @@ def _sigma_worker(v):
 
 
 def solve(values):
+    # Purely serial and deterministic: no multiprocessing, no randomness,
+    # no dependence on CPU count or scheduling.  Identical input always
+    # produces identical output, run after run.
     cache = {}
-    unique = []
-    seen = set()
+    out = []
     for v in values:
-        if v not in seen:
-            seen.add(v)
-            unique.append(v)
-    # Large composites are the only expensive cases (Pollard rho).  When
-    # there are many of them, spread them over the available cores;
-    # primes and small values are cheap enough to keep serial, which
-    # also avoids pool startup cost on easy batches.
-    hard = [v for v in unique if v > 10**12 and not is_prime(v)]
-    if len(hard) >= 24:
-        try:
-            workers = len(os.sched_getaffinity(0))
-        except (AttributeError, OSError):
-            workers = os.cpu_count() or 1
-        try:
-            # Respect a cgroup CPU quota so workers do not thrash.
-            with open("/sys/fs/cgroup/cpu.max") as fh:
-                quota, period = fh.read().split()
-            if quota != "max":
-                workers = min(workers, -(-int(quota) // int(period)))
-        except (OSError, ValueError):
-            pass
-        workers = min(workers, len(hard), 8)
-        if workers > 1:
-            _pm1_tables()  # build once here; forked workers inherit it
-            try:
-                import multiprocessing
-
-                ctx = multiprocessing.get_context("fork")
-                with ctx.Pool(workers) as pool:
-                    for v, r in pool.imap_unordered(
-                        _sigma_worker, hard, chunksize=1
-                    ):
-                        cache[v] = r
-            except Exception:
-                pass  # fall through to serial for anything not done
-    for v in unique:
         if v not in cache:
             cache[v] = sigma(v)
-    return [cache[v] for v in values]
+        out.append(cache[v])
+    return out
 
 
 def main():
